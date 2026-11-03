@@ -207,15 +207,23 @@ check('The stale Oct 10 Lower A is repaired in saved state and in imported files
     assert.equal(api.repairState(other)[1].date, '09/10/2026');
 });
 
-check('The optional T-bar row sits after the Iso-Lateral Row at TTL Upper C only', () => {
+check('The optional T-bar row sits in TTL Upper C (after the Iso-Lateral Row) and Upper A (after the close-grip row) only', () => {
     reset('upper-c', 'ttl');
     const keys = api.configuration().map(item => item.key);
     assert.equal(keys.indexOf('tbarRow'), keys.indexOf('isoRow') + 1);
     const equipment = api.selectedEquipment(itemFor('tbarRow'));
     assert.equal(equipment.unit, 'kg total plates');
     assert.equal(api.loadConfirmed(equipment), true);
-    for (const venue of ['bf', 'home', 'hotel', 'other']) {
-        reset('upper-c', venue);
+    reset('upper-a', 'ttl');
+    const upperA = api.configuration().map(item => item.key);
+    assert.equal(upperA.indexOf('tbarRow'), upperA.indexOf('closeRow') + 1);
+    assert.equal(api.selectedEquipment(itemFor('tbarRow')).unit, 'kg total plates');
+    for (const session of ['upper-a', 'upper-c']) for (const venue of ['bf', 'home', 'hotel', 'other']) {
+        reset(session, venue);
+        assert.ok(!api.configuration().some(item => item.key === 'tbarRow'));
+    }
+    for (const session of ['lower-a', 'lower-b', 'upper-b']) {
+        reset(session, 'ttl');
         assert.ok(!api.configuration().some(item => item.key === 'tbarRow'));
     }
     reset('upper-c', 'ttl');

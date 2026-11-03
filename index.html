@@ -884,7 +884,7 @@
                 <div class="brand-name">YF Tracker</div>
                 <div class="small muted">Train</div>
             </div>
-            <div class="concept" id="review-mode">v2.3</div>
+            <div class="concept" id="review-mode">v2.4</div>
             <button class="command secondary" data-action="backups" id="backup-button" title="Backups and restore"
                 aria-label="Backups and restore">Backup</button>
         </div>
@@ -956,7 +956,7 @@
         const venueNames = { ttl: 'ToTheLimitGym', bf: 'Basic Fit', home: 'Home', hotel: 'Hotel', other: 'Other' };
         const sessionNames = { 'upper-a': 'Upper A', 'lower-a': 'Lower A', 'upper-b': 'Upper B', 'upper-c': 'Upper C', 'lower-b': 'Lower B' };
         const sessionSubtitles = { 'upper-a': 'Chest and back - heavy', 'lower-a': 'Quads, hamstrings and abs', 'upper-b': 'Shoulders and arms', 'upper-c': 'Chest and back - volume', 'lower-b': 'Leg accessories and abs' };
-        const APP_VERSION = 'v2.3';
+        const APP_VERSION = 'v2.4';
         const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const dateDM = iso => iso.split('-').reverse().join('/');
         const state = { session: 'upper-a', venue: 'ttl', dateISO: todayISO(), archive: null, drafts: new Map(), draftItems: new Map(), draftDates: new Map(), equipment: new Map(), custom: new Map(), customExercises: new Map(), history: new Map(), workouts: [], pairs: new Map(), substitutions: new Map(), skipped: new Set(), mappings: new Map(), notes: new Map(), sampleSessions: 0 };
@@ -1036,7 +1036,7 @@
         const abs = ttl => ttl ? [exercise('abBench', 'Ab bench crunch', 4, '10-15', '1', '1:00', 'Abs'), exercise('jackknife', 'Weighted jackknife', 3, '12', '', '1:00', 'Abs'), exercise('legRaise', 'Slow leg raise', 2, '12-15', '1', '1:00', 'Abs')] : [exercise('jackknife', 'Weighted jackknife', 4, '12', '', '1:00', 'Abs'), exercise('twist', 'Russian twist', 3, '20', '', '0:45', 'Abs'), exercise('legRaise', 'Slow leg raise', 1, '25', '', '0:45', 'Abs'), exercise('situp', 'Sit-ups', 1, '25', '', '0:45', 'Abs'), exercise('plank', 'Plank', 2, '45-60 sec', '', '0:45', 'Abs')];
         function baseConfiguration(session = state.session, venue = state.venue) {
             const ttl = venue === 'ttl';
-            if (session === 'upper-a') return [exercise('pulldown', 'Wide-grip pulldown', 3, '8-10', '1-2', '2:30'), exercise('closeRow', 'Close-grip row', 3, '10', '1-2', '2:30'), exercise('bench', 'Barbell bench press', 4, '5-8', '1-2', '3:00'), exercise('singlePull', 'Single-arm pulldown', 3, '10', '2', '2:00'), exercise('dips', 'Weighted dips', 3, '8-10', '2', '2:00'), exercise('shrug', 'Barbell shrug', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('lateral', 'Lateral raise', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('facePull', 'Face pulls', 3, '12-15', '1', '1:00')];
+            if (session === 'upper-a') return [exercise('pulldown', 'Wide-grip pulldown', 3, '8-10', '1-2', '2:30'), exercise('closeRow', 'Close-grip row', 3, '10', '1-2', '2:30'), ...(ttl ? [exercise('tbarRow', 'T-bar row (optional)', 3, '10-12', '1-2', '2:00')] : []), exercise('bench', 'Barbell bench press', 4, '5-8', '1-2', '3:00'), exercise('singlePull', 'Single-arm pulldown', 3, '10', '2', '2:00'), exercise('dips', 'Weighted dips', 3, '8-10', '2', '2:00'), exercise('shrug', 'Barbell shrug', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('lateral', 'Lateral raise', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('facePull', 'Face pulls', 3, '12-15', '1', '1:00')];
             if (session === 'lower-a') return ttl ? [exercise('belt', 'Belt squat', 4, '8-12', '1-2', '2:30'), exercise('rdl', 'Romanian deadlift', 4, '8', '2', '3:00'), exercise('glute', 'Glute Drive', 3, '8-12', '1', '2:00'), exercise('lyingCurl', 'Lying leg curl', 3, '10-12', '1', '1:30'), ...abs(true)] : [exercise('squat', 'Barbell back squat', 4, '5-8', '2', '3:00'), exercise('splitSquat', 'Bulgarian split squat', 4, '10 / leg', '2', '2:00'), exercise('rdl', 'Romanian deadlift', 4, '8', '2', '3:00'), ...abs(false)];
             if (session === 'lower-b') return ttl ? [exercise('hack', 'Hack squat', 4, '8-12', '1-2', '2:30'), exercise('seatedCurl', 'Seated leg curl', 3, '10-12', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-15', '0-1', '1:30'), ...abs(true)] : [exercise('hack', 'Hack squat', 4, '10', '1-2', '2:30'), exercise('lyingCurl', 'Lying leg curl', 3, '10', '1', '1:30'), exercise('seatedCurl', 'Seated leg curl', 2, '10', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-12', '0-1', '1:30'), ...abs(false)];
             if (session === 'upper-c') {
