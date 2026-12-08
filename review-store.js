@@ -54,7 +54,7 @@
         for (const [, date] of value.draftDates) if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid draft date.');
         for (const workout of value.workouts) if (!workout || !Array.isArray(workout.exercises) || !workout.exercises.every(exercise => exercise && typeof exercise.name === 'string' && Array.isArray(exercise.sets) && exercise.sets.every(validSet))) throw new Error('Invalid saved review workout.');
         if (!value.skipped.every(key => typeof key === 'string')) throw new Error('Invalid skipped exercise metadata.');
-        if (!['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b'].includes(value.session) || !['ttl', 'bf', 'home', 'hotel', 'other'].includes(value.venue)) throw new Error('Invalid workout or venue selection.');
+        if (!['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b', 'v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c'].includes(value.session) || !['ttl', 'bf', 'home', 'hotel', 'other'].includes(value.venue)) throw new Error('Invalid workout or venue selection.');
         if (value.dateISO && !/^\d{4}-\d{2}-\d{2}$/.test(value.dateISO)) throw new Error('Invalid workout date.');
         return clone(value);
     }

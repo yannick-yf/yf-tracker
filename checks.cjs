@@ -319,7 +319,7 @@ check('Demo sample visits keep the other-venue line because they have no dates t
 });
 
 check('The other-venue rule holds for every venue pair, session and exercise', () => {
-    const venues = ['ttl', 'bf', 'home', 'hotel', 'other'], sessions = ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b'];
+    const venues = ['ttl', 'bf', 'home', 'hotel', 'other'], sessions = ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b', 'v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c'];
     const sets = [{ weight: 40, reps: 10, rir: 1 }], failures = [];
     let pairs = 0;
     for (const session of sessions) for (const there of venues) for (const here of venues) {
@@ -475,6 +475,107 @@ check('A canonical session cannot duplicate its same-day historical TTL variant'
     api.state.archive = { app: 'yf-tracker', health: [], workouts: [{ date: '01/01/2099', session: 'Lower A \u00b7 TTL', exercises: [] }] };
     api.finishSample(); assert.equal(api.state.workouts.length, 0);
     assert.equal(api.state.archive.workouts[0].session, 'Lower A \u00b7 TTL');
+});
+
+check('Program v3 lists its four workouts in week order, with rest capped at 2:00', () => {
+    assert.deepEqual(json(vm.runInContext('programs.v3.sessions', context)), ['v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c']);
+    const arms = ['inclineCurl', 'overhead', 'hammer', 'wristCurl'];
+    const expected = {
+        'v3-upper-a': { ttl: ['pulldown', 'dips', 'tbarRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'], bf: ['pulldown', 'dips', 'wideRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'] },
+        'v3-lower-b': { ttl: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'abBench'], bf: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'jackknife'] },
+        'v3-upper-b': { ttl: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'hsTriceps', 'preacher'], bf: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'overhead', 'preacher'] },
+        'v3-upper-c': { ttl: ['isoRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms], bf: ['wideRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms] }
+    };
+    const seconds = rest => rest.split(':').map(Number).reduce((minutes, value) => minutes * 60 + value);
+    for (const [session, layouts] of Object.entries(expected)) for (const [venue, keys] of Object.entries(layouts)) {
+        reset(session, venue);
+        const items = api.configuration();
+        assert.deepEqual(json(items.map(item => item.key)), keys, session + ' ' + venue);
+        assert.ok(items.every(item => seconds(item.rest) <= 120), session + ' ' + venue + ' rest');
+    }
+    reset('v3-lower-b', 'ttl');
+    assert.deepEqual(json(api.configuration().map(item => item.sets)), [4, 4, 3, 3, 3, 4, 3]);
+    reset('v3-upper-b', 'ttl');
+    assert.deepEqual(json(api.configuration().map(item => item.sets)), [3, 5, 4, 3, 3, 3, 3]);
+});
+
+check('The five v2 workouts stay selectable and unchanged', () => {
+    assert.deepEqual(json(vm.runInContext('programs.v2.sessions', context)), ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b']);
+    reset('upper-a', 'ttl');
+    assert.deepEqual(json(api.configuration().map(item => item.key)), ['pulldown', 'closeRow', 'tbarRow', 'bench', 'singlePull', 'dips', 'shrug', 'lateral', 'facePull']);
+    listeners.get('change')({ target: { id: 'program', value: 'v2' } });
+    assert.equal(api.state.session, 'upper-a');
+    listeners.get('change')({ target: { id: 'program', value: 'v3' } });
+    assert.equal(api.state.session, 'v3-upper-a');
+});
+
+check('v3 exercises keep their own setups and export under stable names', () => {
+    reset('v3-upper-b', 'ttl');
+    assert.equal(api.selectedEquipment(itemFor('cableLateral')).id, 'cable-lateral-ttl');
+    assert.equal(api.selectedEquipment(itemFor('smithPress')).unit, 'kg total plates');
+    reset('v3-upper-c', 'ttl');
+    for (const key of ['overhead', 'facePull', 'uprightRow', 'isoRow', 'hammer', 'wristCurl']) assert.equal(api.loadConfirmed(api.selectedEquipment(itemFor(key))), true, key);
+    reset('v3-upper-b', 'bf');
+    assert.equal(api.selectedEquipment(itemFor('cableLateral')).id, 'cable-lateral-bf');
+    reset('v3-upper-b', 'ttl');
+    putSet(itemFor('smithPress'), 0, entered(40, 10, 1));
+    putSet(itemFor('cableLateral'), 0, entered(5, 14, 1));
+    api.finishSample();
+    const exported = api.legacyWorkout(api.state.workouts[0]);
+    assert.equal(exported.session, 'Upper B v3');
+    assert.deepEqual(json(exported.exercises.map(exercise => exercise.name)), ['Smith shoulder press', 'Élévations latérales poulie']);
+    assert.equal(api.state.history.has('lateral-db'), false);
+    assert.equal(api.state.history.has('lateral-ttl'), false);
+    const restored = {}; backup.apply(restored, backup.pack(api.state)); assert.equal(restored.session, 'v3-upper-b');
+    reset('v3-lower-b', 'ttl');
+    putSet(itemFor('stiffLeg'), 0, entered(24, 10, 2));
+    api.finishSample();
+    assert.equal(api.legacyWorkout(api.state.workouts[0]).exercises[0].name, 'Soulevé de terre jambes tendues haltères');
+});
+
+check('Next up follows the v3 week order and never overrides a hand pick or an active draft', () => {
+    reset('upper-b', 'ttl');
+    vm.runInContext('pickedByHand = false', context);
+    assert.equal(vm.runInContext('nextUp()', context), 'v3-upper-a');
+    assert.equal(vm.runInContext('openNextUp()', context), true);
+    assert.equal(api.state.session, 'v3-upper-a');
+    api.state.workouts.push({ date: '09/12/2026', session: 'v3-upper-a', venue: 'ttl', exercises: [] });
+    assert.equal(vm.runInContext('nextUp()', context), 'v3-lower-b');
+    api.state.workouts.push({ date: '13/12/2026', session: 'v3-upper-c', venue: 'ttl', exercises: [] });
+    assert.equal(vm.runInContext('nextUp()', context), 'v3-upper-a');
+    api.state.workouts = [];
+    api.state.archive = { app: 'yf-tracker', health: [], program: null, workouts: [{ date: '10/12/2026', session: 'Upper B v3', exercises: [] }, { date: '11/12/2026', session: 'Upper A', exercises: [] }] };
+    assert.equal(vm.runInContext('nextUp()', context), 'v3-upper-c');
+    vm.runInContext('render()', context);
+    assert.ok(nodeFor('session').innerHTML.includes('Upper C - next up'));
+    assert.equal(nodeFor('program').value, 'v3');
+    api.state.archive = null;
+    vm.runInContext('pickedByHand = true', context);
+    api.state.session = 'upper-b';
+    assert.equal(vm.runInContext('openNextUp()', context), false);
+    assert.equal(api.state.session, 'upper-b');
+    vm.runInContext('pickedByHand = false', context);
+    putSet(itemFor('ohp'), 0, entered(40, 5, 1));
+    assert.equal(vm.runInContext('openNextUp()', context), false);
+    assert.equal(api.state.session, 'upper-b');
+    listeners.get('change')({ target: { id: 'session', value: 'v3-upper-b' } });
+    assert.equal(nodeFor('sheet-title').textContent, 'Change workout?');
+    api.closeSheet(false);
+});
+
+check('Upper C v3 starts its arm exercises at 2 sets for two workouts, then the full sets', () => {
+    reset('v3-upper-c', 'ttl');
+    const armSets = () => json(api.configuration().filter(item => ['inclineCurl', 'overhead', 'hammer', 'wristCurl'].includes(item.key)).map(item => item.sets));
+    assert.deepEqual(armSets(), [2, 2, 2, 2]);
+    assert.equal(api.draftFor(itemFor('hammer')).length, 2);
+    for (const date of ['2099-01-01', '2099-01-08']) {
+        api.state.draftDates.set('v3-upper-c|ttl', date);
+        putSet(itemFor('isoRow'), 0, entered(45, 10, 1));
+        api.finishSample();
+    }
+    assert.equal(api.state.workouts.length, 2);
+    assert.deepEqual(armSets(), [4, 4, 3, 3]);
+    assert.equal(api.draftFor(itemFor('hammer')).length, 3);
 });
 
 if (process.argv[2]) {

@@ -884,7 +884,7 @@
                 <div class="brand-name">YF Tracker</div>
                 <div class="small muted">Train</div>
             </div>
-            <div class="concept" id="review-mode">v2.4</div>
+            <div class="concept" id="review-mode">v2.5</div>
             <button class="command secondary" data-action="backups" id="backup-button" title="Backups and restore"
                 aria-label="Backups and restore">Backup</button>
         </div>
@@ -892,13 +892,13 @@
     <div class="update-bar" id="update-bar" hidden><span>New version ready.</span><button class="command" data-action="reload-app">Reload</button></div>
     <main>
         <div class="controls">
-            <div><label class="field" for="session">Workout</label><select id="session">
-                    <option value="upper-a">Upper A</option>
-                    <option value="lower-a">Lower A</option>
-                    <option value="upper-b">Upper B</option>
-                    <option value="upper-c">Upper C</option>
-                    <option value="lower-b">Lower B</option>
+            <div><label class="field" for="program">Program</label><select id="program">
+                    <option value="v3">v3 · Shoulder focus</option>
+                    <option value="v2">v2 · Upper/Lower</option>
                 </select></div>
+            <div><label class="field" for="session">Workout</label><select id="session"></select></div>
+        </div>
+        <div class="controls">
             <div><label class="field" for="venue">Venue</label><select id="venue">
                     <option value="ttl">ToTheLimitGym</option>
                     <option value="bf">Basic Fit</option>
@@ -906,9 +906,9 @@
                     <option value="hotel">Hotel</option>
                     <option value="other">Other</option>
                 </select></div>
+            <div><label class="field" for="workout-date">Workout date</label><input id="workout-date" type="date"></div>
         </div>
         <div class="controls">
-            <div><label class="field" for="workout-date">Workout date</label><input id="workout-date" type="date"></div>
             <div><label class="field">Local save</label>
                 <p class="small muted" id="save-status" role="status">Opening storage</p>
             </div>
@@ -954,12 +954,15 @@
     <script>
         'use strict';
         const venueNames = { ttl: 'ToTheLimitGym', bf: 'Basic Fit', home: 'Home', hotel: 'Hotel', other: 'Other' };
-        const sessionNames = { 'upper-a': 'Upper A', 'lower-a': 'Lower A', 'upper-b': 'Upper B', 'upper-c': 'Upper C', 'lower-b': 'Lower B' };
-        const sessionSubtitles = { 'upper-a': 'Chest and back - heavy', 'lower-a': 'Quads, hamstrings and abs', 'upper-b': 'Shoulders and arms', 'upper-c': 'Chest and back - volume', 'lower-b': 'Leg accessories and abs' };
-        const APP_VERSION = 'v2.4';
+        const sessionNames = { 'upper-a': 'Upper A', 'lower-a': 'Lower A', 'upper-b': 'Upper B', 'upper-c': 'Upper C', 'lower-b': 'Lower B', 'v3-upper-a': 'Upper A v3', 'v3-lower-b': 'Lower B v3', 'v3-upper-b': 'Upper B v3', 'v3-upper-c': 'Upper C v3' };
+        const sessionSubtitles = { 'upper-a': 'Chest and back - heavy', 'lower-a': 'Quads, hamstrings and abs', 'upper-b': 'Shoulders and arms', 'upper-c': 'Chest and back - volume', 'lower-b': 'Leg accessories and abs', 'v3-upper-a': 'Chest and back', 'v3-lower-b': 'Legs and traps', 'v3-upper-b': 'Shoulders and arms', 'v3-upper-c': 'Back, shoulders, traps and arms' };
+        // A program groups its workouts in week order. v3 (Dec 2026) is the default; v2 stays selectable with its history.
+        const programs = { v3: { name: 'v3 · Shoulder focus', sessions: ['v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c'] }, v2: { name: 'v2 · Upper/Lower', sessions: ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b'] } };
+        const programOf = session => Object.keys(programs).find(program => programs[program].sessions.includes(session)) || 'v2';
+        const APP_VERSION = 'v2.5';
         const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const dateDM = iso => iso.split('-').reverse().join('/');
-        const state = { session: 'upper-a', venue: 'ttl', dateISO: todayISO(), archive: null, drafts: new Map(), draftItems: new Map(), draftDates: new Map(), equipment: new Map(), custom: new Map(), customExercises: new Map(), history: new Map(), workouts: [], pairs: new Map(), substitutions: new Map(), skipped: new Set(), mappings: new Map(), notes: new Map(), sampleSessions: 0 };
+        const state = { session: 'v3-upper-a', venue: 'ttl', dateISO: todayISO(), archive: null, drafts: new Map(), draftItems: new Map(), draftDates: new Map(), equipment: new Map(), custom: new Map(), customExercises: new Map(), history: new Map(), workouts: [], pairs: new Map(), substitutions: new Map(), skipped: new Set(), mappings: new Map(), notes: new Map(), sampleSessions: 0 };
         const persistence = { store: null, ready: false, queue: Promise.resolve(), failed: false, revision: 0 };
         const icon = name => '<svg class="icon" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
         const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -993,7 +996,13 @@
             dips: [shared('weighted-dips', 'Weighted dips', 'kg added', reference(10, [7, 7, 6]))],
             shrug: [shared('barbell-shrug', 'Barbell shrug', 'kg', reference(75, [12, 12, 11]))],
             lateral: [gear('lateral-ttl', 'Flame Sport 3PLX', 'Plate-loaded', 'kg per arm', ['ttl'], reference(2.5, [10, 9, 8])), shared('lateral-db', 'Dumbbell lateral raise', 'kg / DB', reference(7, [15, 14, 12]))],
-            facePull: [gear('face-bf', 'Face-pull cable', 'Weight stack', 'kg', ['bf'], reference(27, [15, 13, 12])), gear('face-home', 'Garage pulley', 'Cable pulley', 'kg', ['home'], reference(20, [15, 14, 12]))],
+            // v3 exercises (Dec 2026). Cable laterals are their own exercise so cable loads never mix with dumbbell or Flame history.
+            cableLateral: [gear('cable-lateral-ttl', 'Cable lateral raise - TTL', 'Weight stack', 'kg', ['ttl']), gear('cable-lateral-bf', 'Cable lateral raise - Basic Fit', 'Weight stack', 'kg', ['bf'])],
+            smithPress: [gear('smith-ttl', 'Smith machine - TTL', 'Plate-loaded', 'kg total plates', ['ttl']), gear('smith-bf', 'Smith machine - Basic Fit', 'Plate-loaded', 'kg total plates', ['bf'])],
+            uprightRow: [gear('upright-ttl', 'Cable upright row - TTL', 'Weight stack', 'kg', ['ttl']), gear('upright-bf', 'Cable upright row - Basic Fit', 'Weight stack', 'kg', ['bf'])],
+            wristCurl: [shared('wrist-curl-db', 'Dumbbell wrist curl', 'kg / DB')],
+            stiffLeg: [shared('stiff-leg-db', 'Dumbbell stiff-leg deadlift', 'kg / DB')],
+            facePull: [gear('face-ttl', 'Face-pull cable - TTL', 'Weight stack', 'kg', ['ttl']), gear('face-bf', 'Face-pull cable', 'Weight stack', 'kg', ['bf'], reference(27, [15, 13, 12])), gear('face-home', 'Garage pulley', 'Cable pulley', 'kg', ['home'], reference(20, [15, 14, 12]))],
             squat: [shared('barbell-squat', 'Barbell back squat', 'kg', reference(82.5, [5, 5, 4, 4], 2))],
             belt: [gear('belt-ttl', 'Belt squat', 'Plate-loaded', 'kg total plates', ['ttl'], reference(60, [8, 8, 4]))],
             splitSquat: [shared('split-db', 'Bulgarian split squat', 'kg total', reference(36, [10, 10, 9, 8], 2))],
@@ -1015,7 +1024,7 @@
             shoulderPress: [gear('shoulder-ttl', 'Hammer Strength shoulder press', 'Plate-loaded', 'kg per arm', ['ttl'], reference(20, [8, 7, 5])), gear('shoulder-bf', 'Shoulder press machine', 'Weight stack', 'kg', ['bf'], reference(35, [10, 9, 8]))],
             rearDelt: [gear('rear-ttl', 'Rear-delt machine', 'Weight stack', 'kg', ['ttl'], reference(54, [10, 9, 8])), gear('rear-bf', 'Rear-delt cable fly', 'Cable pulley', 'kg', ['bf'], reference(8, [15, 13, 12]))],
             inclineCurl: [shared('incline-db-curl', 'Incline dumbbell curl', 'kg / DB', reference(12.5, [10, 9, 8, 7]))],
-            overhead: [gear('overhead-bf', 'Overhead cable triceps', 'Weight stack', 'kg', ['bf'], reference(32, [12, 11, 10, 9])), gear('overhead-home', 'Garage overhead cable', 'Cable pulley', 'kg', ['home'], reference(25, [12, 11, 10, 9]))],
+            overhead: [gear('overhead-ttl', 'Overhead rope triceps - TTL', 'Weight stack', 'kg', ['ttl']), gear('overhead-bf', 'Overhead cable triceps', 'Weight stack', 'kg', ['bf'], reference(32, [12, 11, 10, 9])), gear('overhead-home', 'Garage overhead cable', 'Cable pulley', 'kg', ['home'], reference(25, [12, 11, 10, 9]))],
             rope: [gear('rope-ttl', 'Rope triceps pushdown', 'Weight stack', 'kg', ['ttl'], reference(35, [13, 13, 12, 10])), gear('rope-bf', 'Rope triceps pushdown', 'Weight stack', 'kg', ['bf'], reference(54, [10, 9, 8, 8]))],
             hsTriceps: [gear('triceps-ttl', 'Hammer Strength triceps extension', 'Plate-loaded', 'kg total plates', ['ttl'], reference(46, [12, 12, 10]))],
             preacher: [gear('preacher-ttl', 'Hammer Strength preacher curl', 'Plate-loaded', 'kg total plates', ['ttl'], reference(12.5, [10, 9]), 'Oct 7'), gear('preacher-bf', 'Preacher curl machine', 'Weight stack', 'kg', ['bf'], reference(18, [12, 10]), 'Sep 25')],
@@ -1036,6 +1045,17 @@
         const abs = ttl => ttl ? [exercise('abBench', 'Ab bench crunch', 4, '10-15', '1', '1:00', 'Abs'), exercise('jackknife', 'Weighted jackknife', 3, '12', '', '1:00', 'Abs'), exercise('legRaise', 'Slow leg raise', 2, '12-15', '1', '1:00', 'Abs')] : [exercise('jackknife', 'Weighted jackknife', 4, '12', '', '1:00', 'Abs'), exercise('twist', 'Russian twist', 3, '20', '', '0:45', 'Abs'), exercise('legRaise', 'Slow leg raise', 1, '25', '', '0:45', 'Abs'), exercise('situp', 'Sit-ups', 1, '25', '', '0:45', 'Abs'), exercise('plank', 'Plank', 2, '45-60 sec', '', '0:45', 'Abs')];
         function baseConfiguration(session = state.session, venue = state.venue) {
             const ttl = venue === 'ttl';
+            // Program v3 (validated Dec 8 2026): rest capped at 2:00, cable lateral raises in Upper A, B and C.
+            if (session === 'v3-upper-a') return [exercise('pulldown', 'Wide-grip pulldown', 3, '8-10', '1-2', '2:00'), exercise('dips', 'Weighted dips', 3, '8-10', '2', '2:00'), ttl ? exercise('tbarRow', 'T-bar row - wide handles', 3, '10-12', '1-2', '2:00') : exercise('wideRow', 'Wide-grip cable row', 3, '10-12', '1-2', '2:00'), exercise('bench', 'Barbell bench press', 3, '5-8', '1-2', '2:00'), exercise('cableLateral', 'Cable lateral raise', 3, '12-15', '1', '1:30'), exercise('singlePull', 'Single-arm pulldown', 2, '10', '1-2', '1:30'), exercise('pecFly', 'Pec fly machine', 2, '10-12', '1', '1:30')];
+            if (session === 'v3-lower-b') return [exercise('hack', 'Hack squat', 4, '8-12', '1-2', '2:00'), exercise('seatedCurl', 'Seated leg curl', 4, '10-12', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-15', '0-1', '1:30'), exercise('splitSquat', 'Bulgarian split squat', 3, '8-12 / leg', '2', '2:00'), exercise('stiffLeg', 'DB stiff-leg deadlift (optional)', 3, '8-12', '2', '2:00'), exercise('shrug', 'Barbell shrug', 4, '10-15', '1', '1:30'), ttl ? exercise('abBench', 'Ab bench crunch', 3, '10-15', '1', '1:00') : exercise('jackknife', 'Weighted jackknife', 3, '12', '1', '1:00')];
+            if (session === 'v3-upper-b') {
+                const pair = 'Superset: incline curl and rope pushdown';
+                return [exercise('smithPress', 'Smith machine shoulder press', 3, '8-12', '1', '2:00'), exercise('cableLateral', 'Cable lateral raise', 5, '12-15', '1', '1:30'), exercise('rearDelt', ttl ? 'Rear-delt machine' : 'Rear-delt fly', 4, '12-15', '1', '1:30'), exercise('inclineCurl', 'Incline dumbbell curl', 3, '10', '1-2', '1:30', pair), exercise('rope', 'Rope triceps pushdown', 3, '10-12', '1-2', '1:30', pair), ttl ? exercise('hsTriceps', 'HS triceps extension', 3, '8-12', '1-2', '1:30') : exercise('overhead', 'Overhead triceps', 3, '8-12', '1-2', '1:30'), exercise('preacher', 'Preacher curl', 3, '10', '1-2', '1:30')];
+            }
+            if (session === 'v3-upper-c') {
+                const pair = 'Superset: incline curl and overhead extension';
+                return [ttl ? exercise('isoRow', 'Iso-Lateral Row', 3, '10-12', '1-2', '2:00') : exercise('wideRow', 'Wide-grip cable row', 3, '10-12', '1-2', '2:00'), exercise('inclinePress', 'Incline dumbbell press', 3, '8-10', '1-2', '2:00'), exercise('cableLateral', 'Cable lateral raise', 3, '12-15', '1', '1:30'), exercise('facePull', 'Face pulls', 3, '12-15', '1', '1:30'), exercise('uprightRow', 'Cable upright row - wide grip', 3, '10-15', '1', '1:30'), exercise('inclineCurl', 'Incline dumbbell curl', 4, '10', '1-2', '1:30', pair), exercise('overhead', 'Overhead rope extension', 4, '10-12', '1-2', '1:30', pair), exercise('hammer', 'Hammer curl', 3, '10-12', '1', '1:30'), exercise('wristCurl', 'Dumbbell wrist curl', 3, '12-20', '1', '1:00')];
+            }
             if (session === 'upper-a') return [exercise('pulldown', 'Wide-grip pulldown', 3, '8-10', '1-2', '2:30'), exercise('closeRow', 'Close-grip row', 3, '10', '1-2', '2:30'), ...(ttl ? [exercise('tbarRow', 'T-bar row (optional)', 3, '10-12', '1-2', '2:00')] : []), exercise('bench', 'Barbell bench press', 4, '5-8', '1-2', '3:00'), exercise('singlePull', 'Single-arm pulldown', 3, '10', '2', '2:00'), exercise('dips', 'Weighted dips', 3, '8-10', '2', '2:00'), exercise('shrug', 'Barbell shrug', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('lateral', 'Lateral raise', 3, '12-15', '1', '1:30', 'Superset: traps and side delts'), exercise('facePull', 'Face pulls', 3, '12-15', '1', '1:00')];
             if (session === 'lower-a') return ttl ? [exercise('belt', 'Belt squat', 4, '8-12', '1-2', '2:30'), exercise('rdl', 'Romanian deadlift', 4, '8', '2', '3:00'), exercise('glute', 'Glute Drive', 3, '8-12', '1', '2:00'), exercise('lyingCurl', 'Lying leg curl', 3, '10-12', '1', '1:30'), ...abs(true)] : [exercise('squat', 'Barbell back squat', 4, '5-8', '2', '3:00'), exercise('splitSquat', 'Bulgarian split squat', 4, '10 / leg', '2', '2:00'), exercise('rdl', 'Romanian deadlift', 4, '8', '2', '3:00'), ...abs(false)];
             if (session === 'lower-b') return ttl ? [exercise('hack', 'Hack squat', 4, '8-12', '1-2', '2:30'), exercise('seatedCurl', 'Seated leg curl', 3, '10-12', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-15', '0-1', '1:30'), ...abs(true)] : [exercise('hack', 'Hack squat', 4, '10', '1-2', '2:30'), exercise('lyingCurl', 'Lying leg curl', 3, '10', '1', '1:30'), exercise('seatedCurl', 'Seated leg curl', 2, '10', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-12', '0-1', '1:30'), ...abs(false)];
@@ -1056,10 +1076,37 @@
             return resolveEquipment(item, venue);
         }
         function configuration(session = state.session, venue = state.venue) {
+            const ramp = session === 'v3-upper-c' && armRamp();
             return baseConfiguration(session, venue).map(item => {
                 const replacement = state.substitutions.get(session + '|' + venue + '|' + item.key);
-                return replacement ? { ...replacement, slotKey: item.key, group: item.group } : { ...item, slotKey: item.key };
+                const planned = ramp && armRampKeys.includes(item.key) ? { ...item, sets: 2 } : item;
+                return replacement ? { ...replacement, slotKey: item.key, group: item.group } : { ...planned, slotKey: item.key };
             });
+        }
+        // Saved workouts of one program, oldest first: this phone's own, plus imported ones under their exported names.
+        function programWorkouts(program) {
+            const ids = programs[program].sessions, byName = new Map(ids.map(id => [sessionNames[id], id])), seen = new Set(), list = [];
+            const add = (date, session) => { if (session && !seen.has(date + '|' + session)) { seen.add(date + '|' + session); list.push({ date, session }); } };
+            for (const workout of state.workouts) add(workout.date, ids.includes(workout.session) ? workout.session : null);
+            for (const workout of state.archive ? state.archive.workouts : []) add(workout.date, byName.get(workout.session));
+            return list.sort((first, second) => recordTime(first.date) - recordTime(second.date));
+        }
+        // Arm work is new in Upper C v3: 2 sets per arm exercise for its first two workouts, then the full sets.
+        const armRampKeys = ['inclineCurl', 'overhead', 'hammer', 'wristCurl'];
+        const armRamp = () => programWorkouts('v3').filter(workout => workout.session === 'v3-upper-c').length < 2;
+        // The workout after the last saved one, in the program's week order.
+        function nextUp(program = 'v3') {
+            const sessions = programs[program].sessions, done = programWorkouts(program);
+            return done.length ? sessions[(sessions.indexOf(done[done.length - 1].session) + 1) % sessions.length] : sessions[0];
+        }
+        // The app opens on the next v3 workout, unless a workout is being logged or one was picked by hand since the last save.
+        let pickedByHand = false;
+        function openNextUp() {
+            if (pickedByHand || hasEntries()) return false;
+            const session = nextUp();
+            if (session === state.session) return false;
+            state.session = session; state.dateISO = state.draftDates.get(session + '|' + state.venue) || todayISO();
+            return true;
         }
         function isSkipped(item) { return state.skipped.has(state.session + '|' + state.venue + '|' + item.slotKey); }
         // Exercises no layout programs any more, still selectable from the change-exercise menu.
@@ -1083,7 +1130,8 @@
             squat: ['belt', 'hack', 'splitSquat'], belt: ['squat', 'hack', 'splitSquat'], hack: ['squat', 'belt'],
             kneelingCurl: ['lyingCurl', 'seatedCurl'], lyingCurl: ['seatedCurl', 'kneelingCurl'], seatedCurl: ['lyingCurl', 'kneelingCurl'],
             overhead: ['rope', 'hsTriceps'], rope: ['overhead', 'hsTriceps'], hsTriceps: ['rope', 'overhead'],
-            preacher: ['inclineCurl', 'hammer'], inclineCurl: ['preacher', 'hammer'], shoulderPress: ['ohp'],
+            preacher: ['inclineCurl', 'hammer'], inclineCurl: ['preacher', 'hammer'], shoulderPress: ['ohp', 'smithPress'],
+            smithPress: ['shoulderPress', 'ohp'], cableLateral: ['lateral'], uprightRow: ['shrug'], stiffLeg: ['rdl'], wristCurl: ['reverse'],
             abBench: ['jackknife', 'situp'], oblique: ['twist'], jackknife: ['abBench', 'situp'], twist: ['oblique']
         };
         function resolveEquipment(item, venue = state.venue) {
@@ -1247,11 +1295,14 @@
                 return;
             }
             if (bottomBar) bottomBar.hidden = false;
+            const program = programOf(state.session), upNext = program === 'v3' ? nextUp() : null;
+            document.getElementById('program').value = program;
+            document.getElementById('session').innerHTML = programs[program].sessions.map(session => '<option value="' + session + '">' + escapeHTML(sessionNames[session].replace(/ v3$/, '')) + (session === upNext ? ' - next up' : '') + '</option>').join('');
             document.getElementById('session').value = state.session;
             document.getElementById('venue').value = state.venue;
             document.getElementById('workout-title').textContent = sessionNames[state.session];
             const items = configuration();
-            document.getElementById('workout-subtitle').textContent = sessionSubtitles[state.session] + ' - ' + items.length + ' exercises';
+            document.getElementById('workout-subtitle').textContent = sessionSubtitles[state.session] + ' - ' + items.length + ' exercises' + (state.session === 'v3-upper-c' && armRamp() ? ' - arms at 2 sets for the first 2 workouts' : '');
             let previousGroup = '';
             document.getElementById('exercise-list').innerHTML = items.map((item, index) => {
                 const partners = item.group.startsWith('Superset') ? items.filter(candidate => candidate.group === item.group) : [];
@@ -1302,6 +1353,7 @@
         }
         async function selectWorkout(session, venue) {
             if (hasEntries() && !(await confirmAction(venue !== state.venue ? 'Change venue?' : 'Change workout?', 'Current entries will remain in your ' + venueNames[state.venue] + ' ' + sessionNames[state.session] + ' draft.', 'Change'))) { render(); return; }
+            pickedByHand = true;
             state.session = session; state.venue = venue; state.dateISO = state.draftDates.get(session + '|' + venue) || todayISO(); stopTimer(); render(); window.scrollTo({ top: 0 });
         }
         function showHistory(index) {
@@ -1406,7 +1458,8 @@
         const legacyNames = {
             pulldown: ['Tirage vertical prise large'], closeRow: ['Tirage horizontal prise serr\u00e9'], bench: ['D\u00e9velopp\u00e9 couch\u00e9 barre'], singlePull: ['Tirage vertical unilat\u00e9ral'], dips: ['Dips (lest\u00e9s ou BW)'], shrug: ['Shrug barre'], lateral: ['\u00c9l\u00e9vations lat\u00e9rales', '\u00c9l\u00e9vations lat\u00e9rales machine (Flame Sport 3PLX) (optionnel)'],
             squat: ['Back squat barre'], splitSquat: ['Bulgarian split squat'], rdl: ['Romanian deadlift barre'], belt: ['Belt squat'], glute: ['Glute Drive (HS)'], lyingCurl: ['Leg curl allong\u00e9'], seatedCurl: ['Leg curl assis'], kneelingCurl: ['Kneeling leg curl iso-lateral (HS)'], extension: ['Leg extension'], hack: ['Hack squat'], abBench: ['Ab bench crunch'], oblique: ['Oblique crunch machine (HS)'], jackknife: ['Weighted jackknife'], twist: ['Russian twist'], legRaise: ['Leg raise slow'], situp: ['Sit-ups feet on ground (optionnel)'], plank: ['Plank hold'],
-            ohp: ['Standing OHP barbell', 'Seated OHP barbell'], shoulderPress: ['Shoulder press machine (optionnel)'], rearDelt: ['Rear delt cable fly', 'Rear delt machine'], inclineCurl: ['Curl inclin\u00e9 halt\u00e8res'], overhead: ['Overhead triceps'], rope: ['Triceps barre poulie haute'], hsTriceps: ['Triceps Extension machine (HS) (optionnel)'], preacher: ['Preacher curl'], reverse: ['Reverse curl EZ', 'Reverse curl poulie'], hammer: ['Hammer curl'], dyRow: ['Iso-Lateral D.Y. Row (HS)'], highRow: ['Iso-Lateral High Row (HS)'], wideRow: ['Tirage horizontal prise large'], inclinePress: ['D\u00e9velopp\u00e9 inclin\u00e9 halt\u00e8res'], fly: ['\u00c9cart\u00e9 halt\u00e8re pec'], pullover: ['Pull-over cable'], facePull: ['Face pulls'], isoRow: ['Iso-Lateral Row (HS)'], tbarRow: ['T-bar row (optionnel)'], frontPulldown: ['Iso-Lateral Front Lat Pulldown (HS)'], pecFly: ['Pec fly machine']
+            ohp: ['Standing OHP barbell', 'Seated OHP barbell'], shoulderPress: ['Shoulder press machine (optionnel)'], rearDelt: ['Rear delt cable fly', 'Rear delt machine'], inclineCurl: ['Curl inclin\u00e9 halt\u00e8res'], overhead: ['Overhead triceps'], rope: ['Triceps barre poulie haute'], hsTriceps: ['Triceps Extension machine (HS) (optionnel)'], preacher: ['Preacher curl'], reverse: ['Reverse curl EZ', 'Reverse curl poulie'], hammer: ['Hammer curl'], dyRow: ['Iso-Lateral D.Y. Row (HS)'], highRow: ['Iso-Lateral High Row (HS)'], wideRow: ['Tirage horizontal prise large'], inclinePress: ['D\u00e9velopp\u00e9 inclin\u00e9 halt\u00e8res'], fly: ['\u00c9cart\u00e9 halt\u00e8re pec'], pullover: ['Pull-over cable'], facePull: ['Face pulls'], isoRow: ['Iso-Lateral Row (HS)'], tbarRow: ['T-bar row (optionnel)'], frontPulldown: ['Iso-Lateral Front Lat Pulldown (HS)'], pecFly: ['Pec fly machine'],
+            cableLateral: ['Élévations latérales poulie'], smithPress: ['Smith shoulder press'], uprightRow: ['Upright row poulie'], wristCurl: ['Wrist curl haltères'], stiffLeg: ['Soulevé de terre jambes tendues haltères']
         };
         function recordTime(date) { const parts = date.split('/').map(Number); return parts.length === 3 ? new Date(parts[2], parts[1] - 1, parts[0]).getTime() : 0; }
         const archiveCorrections = {
@@ -1478,7 +1531,7 @@
                 if (snapshot) { TrackerReview.apply(state, snapshot.state); state.archive = snapshot.archive; repairState(state.workouts); for (const records of state.history.values()) repairHistory(records); }
                 const exported = await persistence.store.get('exported');
                 exportedWorkouts = exported && Number.isFinite(exported.count) ? exported.count : state.workouts.length;
-                persistence.ready = true; pruneIdleDraftDates(); render();
+                persistence.ready = true; pruneIdleDraftDates(); openNextUp(); render();
             } catch (error) {
                 persistence.ready = false; document.getElementById('save-status').textContent = 'Storage unavailable - keep an exported backup'; render(); console.error(error);
             }
@@ -1616,6 +1669,9 @@
             state.workouts.push(workout);
             for (const update of updates) state.history.set(update.id, [update.record, ...update.records]);
             for (const group of groups) { state.drafts.delete(group.key); state.draftItems.delete(group.key); state.notes.delete(group.key); }
+            // Empty drafts of this workout are placeholders: dropping them lets the next one open with the current set counts.
+            for (const [key, draft] of [...state.drafts]) if (key.startsWith(state.session + '|') && !draft.some(entryHasValues)) { state.drafts.delete(key); state.draftItems.delete(key); }
+            pickedByHand = false;
             state.sampleSessions++; closeSheet(); stopTimer(); render(); window.scrollTo({ top: 0 });
             if (!state.demo) openSheet('Workout saved', '<p class="sheet-message">Saved on this phone. Export a backup to iCloud now so the Mac can merge it.</p><div class="sheet-actions"><button class="command secondary" data-action="close-sheet">Later</button><button class="command" data-action="export-review">Export now</button></div>');
             else toast('All entered sample sets saved.');
@@ -1664,6 +1720,7 @@
         document.addEventListener('change', event => {
             if (event.target.id === 'workout-date') { state.dateISO = event.target.value || todayISO(); state.draftDates.set(state.session + '|' + state.venue, state.dateISO); saveReview(); }
             if (event.target.id === 'backup-file' && event.target.files[0]) importBackup(event.target.files[0]);
+            if (event.target.id === 'program') selectWorkout(event.target.value === 'v3' ? nextUp() : programs[event.target.value].sessions[0], state.venue);
             if (event.target.id === 'session') selectWorkout(event.target.value, state.venue);
             if (event.target.id === 'venue') selectWorkout(state.session, event.target.value);
             if (event.target.name === 'equipment') {
@@ -1707,7 +1764,7 @@
         let resizeTimeout;
         window.addEventListener('resize', () => { clearTimeout(resizeTimeout); resizeTimeout = setTimeout(() => { if (sheet.open && document.getElementById('history-chart')) { const title = document.getElementById('sheet-title').textContent; const item = configuration().find(candidate => title === candidate.name + ' history'); if (item) drawHistory(historyFor(selectedEquipment(item)), selectedEquipment(item)); } }, 100); });
         // The app stays suspended overnight on iOS: drop stale idle dates whenever it returns to the foreground.
-        document.addEventListener('visibilitychange', () => { if (!document.hidden && persistence.ready && pruneIdleDraftDates()) { render(); saveReview(); } });
+        document.addEventListener('visibilitychange', () => { if (document.hidden || !persistence.ready) return; const pruned = pruneIdleDraftDates(), moved = openNextUp(); if (pruned || moved) { render(); saveReview(); } });
         if (typeof indexedDB === 'undefined') render();
         else startReviewStorage();
         if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
