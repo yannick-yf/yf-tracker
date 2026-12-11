@@ -884,7 +884,7 @@
                 <div class="brand-name">YF Tracker</div>
                 <div class="small muted">Train</div>
             </div>
-            <div class="concept" id="review-mode">v2.5</div>
+            <div class="concept" id="review-mode">v2.6</div>
             <button class="command secondary" data-action="backups" id="backup-button" title="Backups and restore"
                 aria-label="Backups and restore">Backup</button>
         </div>
@@ -959,7 +959,7 @@
         // A program groups its workouts in week order. v3 (Dec 2026) is the default; v2 stays selectable with its history.
         const programs = { v3: { name: 'v3 · Shoulder focus', sessions: ['v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c'] }, v2: { name: 'v2 · Upper/Lower', sessions: ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b'] } };
         const programOf = session => Object.keys(programs).find(program => programs[program].sessions.includes(session)) || 'v2';
-        const APP_VERSION = 'v2.5';
+        const APP_VERSION = 'v2.6';
         const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const dateDM = iso => iso.split('-').reverse().join('/');
         const state = { session: 'v3-upper-a', venue: 'ttl', dateISO: todayISO(), archive: null, drafts: new Map(), draftItems: new Map(), draftDates: new Map(), equipment: new Map(), custom: new Map(), customExercises: new Map(), history: new Map(), workouts: [], pairs: new Map(), substitutions: new Map(), skipped: new Set(), mappings: new Map(), notes: new Map(), sampleSessions: 0 };
@@ -1022,6 +1022,7 @@
             plank: [gear('plank', 'Plank', 'Bodyweight', 'BW', ['bf', 'home', 'hotel'], reference(0, [50, 45]))],
             ohp: [shared('standing-ohp', 'Standing barbell OHP', 'kg', reference(40, [5, 4, 4, 4])), gear('seated-home-ohp', 'Seated barbell OHP', 'Free weight', 'kg', ['home'], reference(35, [7, 6, 6, 5]))],
             shoulderPress: [gear('shoulder-ttl', 'Hammer Strength shoulder press', 'Plate-loaded', 'kg per arm', ['ttl'], reference(20, [8, 7, 5])), gear('shoulder-bf', 'Shoulder press machine', 'Weight stack', 'kg', ['bf'], reference(35, [10, 9, 8]))],
+            rearCable: [gear('rear-cable-ttl', 'Rear-delt cable fly - TTL (kg per side)', 'Cable pulley', 'kg', ['ttl'])],
             rearDelt: [gear('rear-ttl', 'Rear-delt machine', 'Weight stack', 'kg', ['ttl'], reference(54, [10, 9, 8])), gear('rear-bf', 'Rear-delt cable fly', 'Cable pulley', 'kg', ['bf'], reference(8, [15, 13, 12]))],
             inclineCurl: [shared('incline-db-curl', 'Incline dumbbell curl', 'kg / DB', reference(12.5, [10, 9, 8, 7]))],
             overhead: [gear('overhead-ttl', 'Overhead rope triceps - TTL', 'Weight stack', 'kg', ['ttl']), gear('overhead-bf', 'Overhead cable triceps', 'Weight stack', 'kg', ['bf'], reference(32, [12, 11, 10, 9])), gear('overhead-home', 'Garage overhead cable', 'Cable pulley', 'kg', ['home'], reference(25, [12, 11, 10, 9]))],
@@ -1050,7 +1051,7 @@
             if (session === 'v3-lower-b') return [exercise('hack', 'Hack squat', 4, '8-12', '1-2', '2:00'), exercise('seatedCurl', 'Seated leg curl', 4, '10-12', '1', '1:30'), exercise('extension', 'Leg extension', 3, '10-15', '0-1', '1:30'), exercise('splitSquat', 'Bulgarian split squat', 3, '8-12 / leg', '2', '2:00'), exercise('stiffLeg', 'DB stiff-leg deadlift (optional)', 3, '8-12', '2', '2:00'), exercise('shrug', 'Barbell shrug', 4, '10-15', '1', '1:30'), ttl ? exercise('abBench', 'Ab bench crunch', 3, '10-15', '1', '1:00') : exercise('jackknife', 'Weighted jackknife', 3, '12', '1', '1:00')];
             if (session === 'v3-upper-b') {
                 const pair = 'Superset: incline curl and rope pushdown';
-                return [exercise('smithPress', 'Smith machine shoulder press', 3, '8-12', '1', '2:00'), exercise('cableLateral', 'Cable lateral raise', 5, '12-15', '1', '1:30'), exercise('rearDelt', ttl ? 'Rear-delt machine' : 'Rear-delt fly', 4, '12-15', '1', '1:30'), exercise('inclineCurl', 'Incline dumbbell curl', 3, '10', '1-2', '1:30', pair), exercise('rope', 'Rope triceps pushdown', 3, '10-12', '1-2', '1:30', pair), ttl ? exercise('hsTriceps', 'HS triceps extension', 3, '8-12', '1-2', '1:30') : exercise('overhead', 'Overhead triceps', 3, '8-12', '1-2', '1:30'), exercise('preacher', 'Preacher curl', 3, '10', '1-2', '1:30')];
+                return [exercise('smithPress', 'Smith machine shoulder press', 3, '8-12', '1', '2:00'), exercise('cableLateral', 'Cable lateral raise', 5, '12-15', '1', '1:30'), ...(ttl ? [exercise('rearCable', 'Rear-delt cable fly', 2, '12-15', '1', '1:30'), exercise('rearDelt', 'Rear-delt machine', 2, '12-15', '1', '1:30')] : [exercise('rearDelt', 'Rear-delt fly', 4, '12-15', '1', '1:30')]), exercise('inclineCurl', 'Incline dumbbell curl', 3, '10', '1-2', '1:30', pair), exercise('rope', 'Rope triceps pushdown', 3, '10-12', '1-2', '1:30', pair), ttl ? exercise('hsTriceps', 'HS triceps extension', 3, '8-12', '1-2', '1:30') : exercise('overhead', 'Overhead triceps', 3, '8-12', '1-2', '1:30'), exercise('preacher', 'Preacher curl', 3, '10', '1-2', '1:30')];
             }
             if (session === 'v3-upper-c') {
                 const pair = 'Superset: incline curl and overhead extension';
@@ -1459,12 +1460,15 @@
             pulldown: ['Tirage vertical prise large'], closeRow: ['Tirage horizontal prise serr\u00e9'], bench: ['D\u00e9velopp\u00e9 couch\u00e9 barre'], singlePull: ['Tirage vertical unilat\u00e9ral'], dips: ['Dips (lest\u00e9s ou BW)'], shrug: ['Shrug barre'], lateral: ['\u00c9l\u00e9vations lat\u00e9rales', '\u00c9l\u00e9vations lat\u00e9rales machine (Flame Sport 3PLX) (optionnel)'],
             squat: ['Back squat barre'], splitSquat: ['Bulgarian split squat'], rdl: ['Romanian deadlift barre'], belt: ['Belt squat'], glute: ['Glute Drive (HS)'], lyingCurl: ['Leg curl allong\u00e9'], seatedCurl: ['Leg curl assis'], kneelingCurl: ['Kneeling leg curl iso-lateral (HS)'], extension: ['Leg extension'], hack: ['Hack squat'], abBench: ['Ab bench crunch'], oblique: ['Oblique crunch machine (HS)'], jackknife: ['Weighted jackknife'], twist: ['Russian twist'], legRaise: ['Leg raise slow'], situp: ['Sit-ups feet on ground (optionnel)'], plank: ['Plank hold'],
             ohp: ['Standing OHP barbell', 'Seated OHP barbell'], shoulderPress: ['Shoulder press machine (optionnel)'], rearDelt: ['Rear delt cable fly', 'Rear delt machine'], inclineCurl: ['Curl inclin\u00e9 halt\u00e8res'], overhead: ['Overhead triceps'], rope: ['Triceps barre poulie haute'], hsTriceps: ['Triceps Extension machine (HS) (optionnel)'], preacher: ['Preacher curl'], reverse: ['Reverse curl EZ', 'Reverse curl poulie'], hammer: ['Hammer curl'], dyRow: ['Iso-Lateral D.Y. Row (HS)'], highRow: ['Iso-Lateral High Row (HS)'], wideRow: ['Tirage horizontal prise large'], inclinePress: ['D\u00e9velopp\u00e9 inclin\u00e9 halt\u00e8res'], fly: ['\u00c9cart\u00e9 halt\u00e8re pec'], pullover: ['Pull-over cable'], facePull: ['Face pulls'], isoRow: ['Iso-Lateral Row (HS)'], tbarRow: ['T-bar row (optionnel)'], frontPulldown: ['Iso-Lateral Front Lat Pulldown (HS)'], pecFly: ['Pec fly machine'],
-            cableLateral: ['Élévations latérales poulie'], smithPress: ['Smith shoulder press'], uprightRow: ['Upright row poulie'], wristCurl: ['Wrist curl haltères'], stiffLeg: ['Soulevé de terre jambes tendues haltères']
+            cableLateral: ['Élévations latérales poulie'], rearCable: ['Rear delt cable fly'], smithPress: ['Smith shoulder press'], uprightRow: ['Upright row poulie'], wristCurl: ['Wrist curl haltères'], stiffLeg: ['Soulevé de terre jambes tendues haltères']
         };
         function recordTime(date) { const parts = date.split('/').map(Number); return parts.length === 3 ? new Date(parts[2], parts[1] - 1, parts[0]).getTime() : 0; }
         const archiveCorrections = {
             '06/10/2026|Lower B \u00b7 TTL': [{ from: 'Kneeling leg curl iso-lateral (HS)', splitAt: 2, to: 'Seated leg curl' }],
             '02/10/2026|Upper C \u00b7 TTL': [{ from: '\u00c9cart\u00e9 halt\u00e8re pec', splitAt: 2, to: 'Pec fly machine' }],
+            // Dec 11 2026: the Sep 30 and Oct 7 TTL sets saved as cable fly were the rear-delt machine (40-54 kg); the CSV already says so.
+            '30/09/2026|Upper B': [{ from: 'Rear delt cable fly', to: 'Rear delt machine' }],
+            '07/10/2026|Upper B': [{ from: 'Rear delt cable fly', to: 'Rear delt machine' }],
             '09/10/2026|Upper C \u00b7 TTL': [{ from: 'Iso-Lateral D.Y. Row (HS)', to: 'Iso-Lateral Row (HS)' }, { from: 'Iso-Lateral High Row (HS)', to: 'Iso-Lateral Front Lat Pulldown (HS)' }, { from: '\u00c9cart\u00e9 halt\u00e8re pec', splitAt: 2, to: 'Pec fly machine' }]
         };
         function correctedExercises(workout) {

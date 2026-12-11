@@ -483,7 +483,7 @@ check('Program v3 lists its four workouts in week order, with rest capped at 2:0
     const expected = {
         'v3-upper-a': { ttl: ['pulldown', 'dips', 'tbarRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'], bf: ['pulldown', 'dips', 'wideRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'] },
         'v3-lower-b': { ttl: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'abBench'], bf: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'jackknife'] },
-        'v3-upper-b': { ttl: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'hsTriceps', 'preacher'], bf: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'overhead', 'preacher'] },
+        'v3-upper-b': { ttl: ['smithPress', 'cableLateral', 'rearCable', 'rearDelt', 'inclineCurl', 'rope', 'hsTriceps', 'preacher'], bf: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'overhead', 'preacher'] },
         'v3-upper-c': { ttl: ['isoRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms], bf: ['wideRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms] }
     };
     const seconds = rest => rest.split(':').map(Number).reduce((minutes, value) => minutes * 60 + value);
@@ -496,7 +496,9 @@ check('Program v3 lists its four workouts in week order, with rest capped at 2:0
     reset('v3-lower-b', 'ttl');
     assert.deepEqual(json(api.configuration().map(item => item.sets)), [4, 4, 3, 3, 3, 4, 3]);
     reset('v3-upper-b', 'ttl');
-    assert.deepEqual(json(api.configuration().map(item => item.sets)), [3, 5, 4, 3, 3, 3, 3]);
+    assert.deepEqual(json(api.configuration().map(item => item.sets)), [3, 5, 2, 2, 3, 3, 3, 3]);
+    reset('v3-upper-b', 'bf');
+    assert.equal(itemFor('rearDelt').sets, 4);
 });
 
 check('The five v2 workouts stay selectable and unchanged', () => {
@@ -520,10 +522,14 @@ check('v3 exercises keep their own setups and export under stable names', () => 
     reset('v3-upper-b', 'ttl');
     putSet(itemFor('smithPress'), 0, entered(40, 10, 1));
     putSet(itemFor('cableLateral'), 0, entered(5, 14, 1));
+    putSet(itemFor('rearCable'), 0, entered(3.75, 14, 1));
+    putSet(itemFor('rearDelt'), 0, entered(56.5, 10, 1));
+    assert.equal(api.selectedEquipment(itemFor('rearCable')).id, 'rear-cable-ttl');
+    assert.deepEqual(json(vm.runInContext("correctedExercises({ date: '07/10/2026', session: 'Upper B', exercises: [{ name: 'Rear delt cable fly', sets: [] }] }).map(item => item.exercise.name)", context)), ['Rear delt machine']);
     api.finishSample();
     const exported = api.legacyWorkout(api.state.workouts[0]);
     assert.equal(exported.session, 'Upper B v3');
-    assert.deepEqual(json(exported.exercises.map(exercise => exercise.name)), ['Smith shoulder press', 'Élévations latérales poulie']);
+    assert.deepEqual(json(exported.exercises.map(exercise => exercise.name)), ['Smith shoulder press', 'Élévations latérales poulie', 'Rear delt cable fly', 'Rear delt machine']);
     assert.equal(api.state.history.has('lateral-db'), false);
     assert.equal(api.state.history.has('lateral-ttl'), false);
     const restored = {}; backup.apply(restored, backup.pack(api.state)); assert.equal(restored.session, 'v3-upper-b');
