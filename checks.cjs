@@ -607,6 +607,34 @@ check('A taken pec fly machine swaps to the dumbbell fly, which keeps its own hi
     api.closeSheet(false);
 });
 
+check('Swaps and skips last one workout: saving it restores the planned exercises, other workouts keep theirs', () => {
+    reset('v3-upper-a', 'ttl');
+    const flySlot = api.configuration().findIndex(item => item.key === 'pecFly');
+    const singleSlot = api.configuration().findIndex(item => item.key === 'singlePull');
+    vm.runInContext("changeExercise(" + flySlot + ", 'fly')", context);
+    vm.runInContext("changeExercise(" + singleSlot + ", 'skip')", context);
+    api.state.substitutions.set('v3-upper-a|bf|pecFly', { ...api.knownExercise('fly'), slotKey: 'pecFly' });
+    api.state.substitutions.set('v3-upper-b|ttl|hsTriceps', { ...api.knownExercise('overhead'), slotKey: 'hsTriceps' });
+    putSet(api.configuration()[flySlot], 0, entered(20, 10, 1));
+    putSet(itemFor('pulldown'), 0, entered(70, 10, 1));
+    api.finishSample();
+    assert.equal(api.state.workouts.length, 1);
+    assert.deepEqual(json(api.state.workouts[0].exercises.map(exercise => exercise.exerciseKey)).sort(), ['fly', 'pulldown']);
+    assert.equal(api.configuration()[flySlot].key, 'pecFly');
+    assert.equal(api.state.skipped.size, 0);
+    assert.deepEqual([...api.state.substitutions.keys()].sort(), ['v3-upper-a|bf|pecFly', 'v3-upper-b|ttl|hsTriceps']);
+});
+
+check('A swap with entered sets stays until its workout is saved', () => {
+    reset('v3-upper-a', 'ttl');
+    const flySlot = api.configuration().findIndex(item => item.key === 'pecFly');
+    vm.runInContext("changeExercise(" + flySlot + ", 'fly')", context);
+    putSet(api.configuration()[flySlot], 0, entered(20, 10, 1));
+    vm.runInContext('render()', context);
+    assert.equal(api.configuration()[flySlot].key, 'fly');
+    assert.ok(api.hasAnyDraftEntries());
+});
+
 if (process.argv[2]) {
     const original = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     reset(); api.state.archive = backup.legacyArchive(original);
