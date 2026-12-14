@@ -584,6 +584,29 @@ check('Upper C v3 starts its arm exercises at 2 sets for two workouts, then the 
     assert.equal(api.draftFor(itemFor('hammer')).length, 3);
 });
 
+check('A taken pec fly machine swaps to the dumbbell fly, which keeps its own history and export name', () => {
+    reset('v3-upper-a', 'ttl');
+    const index = api.configuration().findIndex(item => item.key === 'pecFly');
+    vm.runInContext('showUnavailable(' + index + ')', context);
+    assert.ok(nodeFor('sheet-body').innerHTML.includes('Use Dumbbell chest fly'));
+    api.closeSheet(false);
+    vm.runInContext("changeExercise(" + index + ", 'fly')", context);
+    const fly = api.configuration()[index];
+    assert.equal(fly.key, 'fly');
+    assert.equal(fly.sets, 2);
+    assert.equal(api.selectedEquipment(fly).id, 'db-fly');
+    putSet(fly, 0, entered(20, 8, 1));
+    api.finishSample();
+    assert.equal(api.state.history.has('pecfly-ttl'), false);
+    assert.ok(api.state.history.has('db-fly'));
+    const exported = api.legacyWorkout(api.state.workouts[0]);
+    assert.deepEqual(json(exported.exercises.map(exercise => exercise.name)), ['Écarté haltère pec']);
+    reset('upper-c', 'ttl');
+    vm.runInContext('showUnavailable(' + api.configuration().findIndex(item => item.key === 'pecFly') + ')', context);
+    assert.ok(!nodeFor('sheet-body').innerHTML.includes('Use Dumbbell chest fly'));
+    api.closeSheet(false);
+});
+
 if (process.argv[2]) {
     const original = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     reset(); api.state.archive = backup.legacyArchive(original);

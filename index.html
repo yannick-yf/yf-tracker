@@ -884,7 +884,7 @@
                 <div class="brand-name">YF Tracker</div>
                 <div class="small muted">Train</div>
             </div>
-            <div class="concept" id="review-mode">v2.6</div>
+            <div class="concept" id="review-mode">v2.7</div>
             <button class="command secondary" data-action="backups" id="backup-button" title="Backups and restore"
                 aria-label="Backups and restore">Backup</button>
         </div>
@@ -959,7 +959,7 @@
         // A program groups its workouts in week order. v3 (Dec 2026) is the default; v2 stays selectable with its history.
         const programs = { v3: { name: 'v3 · Shoulder focus', sessions: ['v3-upper-a', 'v3-lower-b', 'v3-upper-b', 'v3-upper-c'] }, v2: { name: 'v2 · Upper/Lower', sessions: ['upper-a', 'lower-a', 'upper-b', 'upper-c', 'lower-b'] } };
         const programOf = session => Object.keys(programs).find(program => programs[program].sessions.includes(session)) || 'v2';
-        const APP_VERSION = 'v2.6';
+        const APP_VERSION = 'v2.7';
         const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const dateDM = iso => iso.split('-').reverse().join('/');
         const state = { session: 'v3-upper-a', venue: 'ttl', dateISO: todayISO(), archive: null, drafts: new Map(), draftItems: new Map(), draftDates: new Map(), equipment: new Map(), custom: new Map(), customExercises: new Map(), history: new Map(), workouts: [], pairs: new Map(), substitutions: new Map(), skipped: new Set(), mappings: new Map(), notes: new Map(), sampleSessions: 0 };
@@ -1132,6 +1132,8 @@
             kneelingCurl: ['lyingCurl', 'seatedCurl'], lyingCurl: ['seatedCurl', 'kneelingCurl'], seatedCurl: ['lyingCurl', 'kneelingCurl'],
             overhead: ['rope', 'hsTriceps'], rope: ['overhead', 'hsTriceps'], hsTriceps: ['rope', 'overhead'],
             preacher: ['inclineCurl', 'hammer'], inclineCurl: ['preacher', 'hammer'], shoulderPress: ['ohp', 'smithPress'],
+            // Dec 14 2026: the TTL pec fly machine is often taken; dumbbell fly keeps its own history.
+            pecFly: ['fly'], fly: ['pecFly'],
             smithPress: ['shoulderPress', 'ohp'], cableLateral: ['lateral'], uprightRow: ['shrug'], stiffLeg: ['rdl'], wristCurl: ['reverse'],
             abBench: ['jackknife', 'situp'], oblique: ['twist'], jackknife: ['abBench', 'situp'], twist: ['oblique']
         };
