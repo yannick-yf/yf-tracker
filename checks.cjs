@@ -484,7 +484,7 @@ check('Program v3 lists its four workouts in week order, with rest capped at 2:0
         'v3-upper-a': { ttl: ['pulldown', 'dips', 'tbarRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'], bf: ['pulldown', 'dips', 'wideRow', 'bench', 'cableLateral', 'singlePull', 'pecFly'] },
         'v3-lower-b': { ttl: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'abBench'], bf: ['hack', 'seatedCurl', 'extension', 'splitSquat', 'stiffLeg', 'shrug', 'jackknife'] },
         'v3-upper-b': { ttl: ['smithPress', 'cableLateral', 'rearCable', 'rearDelt', 'inclineCurl', 'rope', 'hsTriceps', 'preacher'], bf: ['smithPress', 'cableLateral', 'rearDelt', 'inclineCurl', 'rope', 'overhead', 'preacher'] },
-        'v3-upper-c': { ttl: ['isoRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms], bf: ['wideRow', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms] }
+        'v3-upper-c': { ttl: ['frontPulldown', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms], bf: ['closePulldown', 'inclinePress', 'cableLateral', 'facePull', 'uprightRow', ...arms] }
     };
     const seconds = rest => rest.split(':').map(Number).reduce((minutes, value) => minutes * 60 + value);
     for (const [session, layouts] of Object.entries(expected)) for (const [venue, keys] of Object.entries(layouts)) {
@@ -516,7 +516,19 @@ check('v3 exercises keep their own setups and export under stable names', () => 
     assert.equal(api.selectedEquipment(itemFor('cableLateral')).id, 'cable-lateral-ttl');
     assert.equal(api.selectedEquipment(itemFor('smithPress')).unit, 'kg total plates');
     reset('v3-upper-c', 'ttl');
-    for (const key of ['overhead', 'facePull', 'uprightRow', 'isoRow', 'hammer', 'wristCurl']) assert.equal(api.loadConfirmed(api.selectedEquipment(itemFor(key))), true, key);
+    for (const key of ['overhead', 'facePull', 'uprightRow', 'frontPulldown', 'hammer', 'wristCurl']) assert.equal(api.loadConfirmed(api.selectedEquipment(itemFor(key))), true, key);
+    assert.equal(api.selectedEquipment(itemFor('frontPulldown')).id, 'front-pulldown-ttl');
+    reset('v3-upper-c', 'bf');
+    assert.equal(api.selectedEquipment(itemFor('closePulldown')).id, 'close-pulldown-bf');
+    assert.equal(api.loadConfirmed(api.selectedEquipment(itemFor('closePulldown'))), true);
+    putSet(itemFor('closePulldown'), 0, entered(55, 10, 1));
+    api.finishSample();
+    assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Tirage vertical prise serr\u00e9e neutre']);
+    assert.equal(api.state.history.has('pulldown-bf'), false);
+    reset('v3-upper-c', 'ttl');
+    putSet(itemFor('frontPulldown'), 0, entered(35, 12, 1));
+    api.finishSample();
+    assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Iso-Lateral Front Lat Pulldown (HS)']);
     reset('v3-upper-b', 'bf');
     assert.equal(api.selectedEquipment(itemFor('cableLateral')).id, 'cable-lateral-bf');
     reset('v3-upper-b', 'ttl');
@@ -576,7 +588,7 @@ check('Upper C v3 starts its arm exercises at 2 sets for two workouts, then the 
     assert.equal(api.draftFor(itemFor('hammer')).length, 2);
     for (const date of ['2099-01-01', '2099-01-08']) {
         api.state.draftDates.set('v3-upper-c|ttl', date);
-        putSet(itemFor('isoRow'), 0, entered(45, 10, 1));
+        putSet(itemFor('frontPulldown'), 0, entered(35, 10, 1));
         api.finishSample();
     }
     assert.equal(api.state.workouts.length, 2);
