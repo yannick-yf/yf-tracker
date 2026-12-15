@@ -635,6 +635,45 @@ check('A swap with entered sets stays until its workout is saved', () => {
     assert.ok(api.hasAnyDraftEntries());
 });
 
+check('Sets saved on the planned slot but done on another machine show under the machine used, display only', () => {
+    reset('v3-lower-b', 'bf');
+    const set = (weight, reps) => ({ weight, reps, rir: 2 });
+    api.state.history.set('stiff-leg-db', [{ date: '15/12/2026', session: 'v3-lower-b', venue: 'ttl', unit: 'kg / DB', sets: [set(32, 18), set(46, 8)] }, { date: '10/12/2026', session: 'v3-lower-b', venue: 'ttl', unit: 'kg / DB', sets: [set(15, 10)] }]);
+    api.state.history.set('pecfly-ttl', [{ date: '14/12/2026', session: 'v3-upper-a', venue: 'ttl', unit: 'kg', sets: [set(20, 8)] }, { date: '09/12/2026', session: 'v3-upper-a', venue: 'ttl', unit: 'kg', sets: [set(40, 12)] }]);
+    api.state.history.set('lying-ttl', [{ date: '01/10/2026', session: 'lower-a', venue: 'ttl', unit: 'kg', sets: [set(46, 12)] }]);
+    const stiff = api.selectedEquipment(itemFor('stiffLeg'));
+    assert.equal(stiff.id, 'stiff-leg-db');
+    assert.equal(api.referenceFor(stiff).record.date, '10/12/2026');
+    const lying = vm.runInContext("equipmentCatalog.lyingCurl.find(option => option.id === 'lying-ttl')", context);
+    assert.deepEqual(json(api.historyFor(lying).map(record => [record.date, record.unit])), [['15/12/2026', 'kg'], ['01/10/2026', 'kg']]);
+    reset('v3-upper-a', 'ttl');
+    api.state.history.set('pecfly-ttl', [{ date: '14/12/2026', session: 'v3-upper-a', venue: 'ttl', unit: 'kg', sets: [set(20, 8)] }, { date: '09/12/2026', session: 'v3-upper-a', venue: 'ttl', unit: 'kg', sets: [set(40, 12)] }]);
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('pecFly'))).record.date, '09/12/2026');
+    const fly = vm.runInContext("equipmentCatalog.fly[0]", context);
+    assert.deepEqual(json(api.historyFor(fly).map(record => [record.date, record.unit])), [['14/12/2026', 'kg / DB']]);
+    assert.equal(api.state.history.get('pecfly-ttl').length, 2);
+    api.state.history.set('pecfly-ttl', [{ date: '14/12/2026', session: 'upper-c', venue: 'ttl', unit: 'kg', sets: [set(45, 10)] }]);
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('pecFly'))).record.date, '14/12/2026');
+    // The same sessions inside an imported backup, alone and next to the phone's own copy.
+    reset('v3-lower-b', 'bf');
+    const archived = { app: 'yf-tracker', health: [], program: null, workouts: [
+        { date: '15/12/2026', session: 'Lower B v3', location: 'ToTheLimitGym', exercises: [{ name: 'Soulev\u00e9 de terre jambes tendues halt\u00e8res', sets: [set(32, 18), set(46, 8)] }] },
+        { date: '10/12/2026', session: 'Lower B v3', location: 'ToTheLimitGym', exercises: [{ name: 'Soulev\u00e9 de terre jambes tendues halt\u00e8res', sets: [set(15, 10)] }] },
+        { date: '14/12/2026', session: 'Upper A v3', location: 'ToTheLimitGym', exercises: [{ name: 'Pec fly machine', sets: [set(20, 8)] }] }] };
+    api.state.archive = json(archived);
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('stiffLeg'))).record.date, '10/12/2026');
+    assert.deepEqual(json(api.historyFor(lying).map(record => [record.date, record.unit])), [['15/12/2026', 'kg']]);
+    api.state.history.set('stiff-leg-db', [{ date: '15/12/2026', session: 'v3-lower-b', venue: 'ttl', unit: 'kg / DB', sets: [set(32, 18), set(46, 8)] }]);
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('stiffLeg'))).record.date, '10/12/2026');
+    assert.equal(api.historyFor(lying).length, 1);
+    assert.equal(api.historyFor(fly)[0].date, '14/12/2026');
+    assert.equal(api.historyFor(vm.runInContext("equipmentCatalog.pecFly[0]", context)).length, 0);
+    reset('v3-lower-b', 'ttl');
+    vm.runInContext('showUnavailable(' + api.configuration().findIndex(item => item.key === 'stiffLeg') + ')', context);
+    assert.ok(nodeFor('sheet-body').innerHTML.includes('Use Lying leg curl'));
+    api.closeSheet(false);
+});
+
 if (process.argv[2]) {
     const original = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     reset(); api.state.archive = backup.legacyArchive(original);
