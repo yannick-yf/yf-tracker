@@ -686,6 +686,46 @@ check('Sets saved on the planned slot but done on another machine show under the
     api.closeSheet(false);
 });
 
+check('Wrist curls on the TTL cable keep their own history; the Dec 18 cable sets leave the dumbbell history', () => {
+    const set = (weight, reps) => ({ weight, reps, rir: 1 });
+    const saved = () => [{ date: '18/12/2026', session: 'v3-upper-c', venue: 'ttl', unit: 'kg / DB', sets: [set(35, 7), set(30, 12)] }];
+    reset('v3-upper-c', 'bf');
+    const dumbbell = api.selectedEquipment(itemFor('wristCurl'));
+    assert.equal(dumbbell.id, 'wrist-curl-db');
+    assert.equal(itemFor('wristCurl').name, 'Wrist curl');
+    api.state.history.set('wrist-curl-db', saved());
+    assert.equal(api.referenceFor(dumbbell), null);
+    reset('v3-upper-c', 'ttl');
+    api.state.history.set('wrist-curl-db', saved());
+    const cable = api.selectedEquipment(itemFor('wristCurl'));
+    assert.equal(cable.id, 'wrist-curl-cable-ttl');
+    assert.equal(api.loadConfirmed(cable), true);
+    assert.deepEqual(json(api.referenceFor(cable).record.sets.map(entry => [entry.weight, entry.reps])), [[35, 7], [30, 12]]);
+    assert.equal(api.referenceFor(cable).record.unit, 'kg');
+    assert.equal(api.state.history.get('wrist-curl-db').length, 1);
+    // A later dumbbell session elsewhere is still the dumbbell reference.
+    api.state.history.set('wrist-curl-db', [{ date: '23/12/2026', session: 'v3-upper-c', venue: 'bf', unit: 'kg / DB', sets: [set(14, 15)] }, ...saved()]);
+    reset('v3-upper-c', 'bf');
+    api.state.history.set('wrist-curl-db', [{ date: '23/12/2026', session: 'v3-upper-c', venue: 'bf', unit: 'kg / DB', sets: [set(14, 15)] }, ...saved()]);
+    assert.deepEqual(json(api.historyFor(api.selectedEquipment(itemFor('wristCurl'))).map(record => record.date)), ['23/12/2026']);
+    // Exports: the cable under its own name, dumbbells unchanged.
+    reset('v3-upper-c', 'ttl');
+    putSet(itemFor('wristCurl'), 0, entered(30, 14, 1));
+    api.finishSample();
+    assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Wrist curl poulie']);
+    assert.equal(api.state.history.has('wrist-curl-db'), false);
+    reset('v3-upper-c', 'bf');
+    putSet(itemFor('wristCurl'), 0, entered(14, 15, 1));
+    api.finishSample();
+    assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Wrist curl haltères']);
+    // The same session inside an imported backup.
+    reset('v3-upper-c', 'bf');
+    api.state.archive = json({ app: 'yf-tracker', health: [], program: null, workouts: [
+        { date: '18/12/2026', session: 'Upper C v3', location: 'ToTheLimitGym', exercises: [{ name: 'Wrist curl haltères', sets: [set(35, 7), set(30, 12)] }] }] });
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('wristCurl'))), null);
+    assert.deepEqual(json(api.historyFor(cable).map(record => [record.date, record.unit])), [['18/12/2026', 'kg']]);
+});
+
 if (process.argv[2]) {
     const original = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
     reset(); api.state.archive = backup.legacyArchive(original);
