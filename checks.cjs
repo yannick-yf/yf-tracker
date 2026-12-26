@@ -689,7 +689,8 @@ check('Sets saved on the planned slot but done on another machine show under the
 check('Wrist curls on the TTL cable keep their own history; the Dec 18 cable sets leave the dumbbell history', () => {
     const set = (weight, reps) => ({ weight, reps, rir: 1 });
     const saved = () => [{ date: '18/12/2026', session: 'v3-upper-c', venue: 'ttl', unit: 'kg / DB', sets: [set(35, 7), set(30, 12)] }];
-    reset('v3-upper-c', 'bf');
+    // Since v2.12 the cable is also the Basic Fit default, so dumbbells are picked there by hand.
+    reset('v3-upper-c', 'bf'); api.state.equipment.set('bf|wristCurl', 'wrist-curl-db');
     const dumbbell = api.selectedEquipment(itemFor('wristCurl'));
     assert.equal(dumbbell.id, 'wrist-curl-db');
     assert.equal(itemFor('wristCurl').name, 'Wrist curl');
@@ -705,7 +706,7 @@ check('Wrist curls on the TTL cable keep their own history; the Dec 18 cable set
     assert.equal(api.state.history.get('wrist-curl-db').length, 1);
     // A later dumbbell session elsewhere is still the dumbbell reference.
     api.state.history.set('wrist-curl-db', [{ date: '23/12/2026', session: 'v3-upper-c', venue: 'bf', unit: 'kg / DB', sets: [set(14, 15)] }, ...saved()]);
-    reset('v3-upper-c', 'bf');
+    reset('v3-upper-c', 'bf'); api.state.equipment.set('bf|wristCurl', 'wrist-curl-db');
     api.state.history.set('wrist-curl-db', [{ date: '23/12/2026', session: 'v3-upper-c', venue: 'bf', unit: 'kg / DB', sets: [set(14, 15)] }, ...saved()]);
     assert.deepEqual(json(api.historyFor(api.selectedEquipment(itemFor('wristCurl'))).map(record => record.date)), ['23/12/2026']);
     // Exports: the cable under its own name, dumbbells unchanged.
@@ -714,16 +715,58 @@ check('Wrist curls on the TTL cable keep their own history; the Dec 18 cable set
     api.finishSample();
     assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Wrist curl poulie']);
     assert.equal(api.state.history.has('wrist-curl-db'), false);
-    reset('v3-upper-c', 'bf');
+    reset('v3-upper-c', 'bf'); api.state.equipment.set('bf|wristCurl', 'wrist-curl-db');
     putSet(itemFor('wristCurl'), 0, entered(14, 15, 1));
     api.finishSample();
     assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Wrist curl haltères']);
     // The same session inside an imported backup.
-    reset('v3-upper-c', 'bf');
+    reset('v3-upper-c', 'bf'); api.state.equipment.set('bf|wristCurl', 'wrist-curl-db');
     api.state.archive = json({ app: 'yf-tracker', health: [], program: null, workouts: [
         { date: '18/12/2026', session: 'Upper C v3', location: 'ToTheLimitGym', exercises: [{ name: 'Wrist curl haltères', sets: [set(35, 7), set(30, 12)] }] }] });
     assert.equal(api.referenceFor(api.selectedEquipment(itemFor('wristCurl'))), null);
     assert.deepEqual(json(api.historyFor(cable).map(record => [record.date, record.unit])), [['18/12/2026', 'kg']]);
+});
+
+check('Basic Fit cable wrist curl is the Basic Fit default; the Dec 24 lying-curl and Dec 26 cable sets leave the dumbbell histories', () => {
+    const set = (weight, reps) => ({ weight, reps, rir: 1 });
+    const upperC = () => [{ date: '26/12/2026', session: 'v3-upper-c', venue: 'bf', unit: 'kg / DB', sets: [set(27, 12), set(27, 10)] }];
+    const lowerB = () => [{ date: '24/12/2026', session: 'v3-lower-b', venue: 'bf', unit: 'kg / DB', sets: [set(32, 12), set(36, 10), set(32, 12)] }, { date: '10/12/2026', session: 'v3-lower-b', venue: 'ttl', unit: 'kg / DB', sets: [set(15, 10)] }];
+    reset('v3-upper-c', 'bf');
+    api.state.history.set('wrist-curl-db', upperC());
+    const cable = api.selectedEquipment(itemFor('wristCurl'));
+    assert.equal(cable.id, 'wrist-curl-cable-bf');
+    assert.equal(api.loadConfirmed(cable), true);
+    assert.deepEqual(json(api.referenceFor(cable).record.sets.map(entry => [entry.weight, entry.reps])), [[27, 12], [27, 10]]);
+    assert.equal(api.referenceFor(cable).record.unit, 'kg');
+    api.state.equipment.set('bf|wristCurl', 'wrist-curl-db');
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('wristCurl'))), null);
+    // The TTL cable keeps only its own sessions.
+    reset('v3-upper-c', 'ttl');
+    api.state.history.set('wrist-curl-db', upperC());
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('wristCurl'))), null);
+    // Lower B: the lying-curl sets move to the Basic Fit lying curl; the dumbbell stiff-leg keeps Dec 10.
+    reset('v3-lower-b', 'bf');
+    api.state.history.set('stiff-leg-db', lowerB());
+    const stiff = api.selectedEquipment(itemFor('stiffLeg'));
+    assert.equal(stiff.id, 'stiff-leg-db');
+    assert.equal(api.referenceFor(stiff).record.date, '10/12/2026');
+    const lying = vm.runInContext("equipmentCatalog.lyingCurl.find(option => option.id === 'lying-bf')", context);
+    assert.deepEqual(json(api.historyFor(lying).map(record => [record.date, record.unit])), [['24/12/2026', 'kg']]);
+    assert.equal(api.state.history.get('stiff-leg-db').length, 2);
+    // Exports: the Basic Fit cable under the cable name.
+    reset('v3-upper-c', 'bf');
+    putSet(itemFor('wristCurl'), 0, entered(27, 12, 1));
+    api.finishSample();
+    assert.deepEqual(json(api.legacyWorkout(api.state.workouts[0]).exercises.map(exercise => exercise.name)), ['Wrist curl poulie']);
+    // The same sessions inside an imported backup.
+    reset('v3-lower-b', 'bf');
+    api.state.archive = json({ app: 'yf-tracker', health: [], program: null, workouts: [
+        { date: '24/12/2026', session: 'Lower B v3', location: 'Basic Fit', exercises: [{ name: 'Soulevé de terre jambes tendues haltères', sets: [set(32, 12), set(36, 10), set(32, 12)] }] },
+        { date: '26/12/2026', session: 'Upper C v3', location: 'Basic Fit', exercises: [{ name: 'Wrist curl haltères', sets: [set(27, 12), set(27, 10)] }] }] });
+    assert.equal(api.referenceFor(api.selectedEquipment(itemFor('stiffLeg'))), null);
+    assert.deepEqual(json(api.historyFor(lying).map(record => [record.date, record.unit])), [['24/12/2026', 'kg']]);
+    assert.deepEqual(json(api.historyFor(cable).map(record => [record.date, record.unit])), [['26/12/2026', 'kg']]);
+    assert.equal(api.historyFor(vm.runInContext("equipmentCatalog.wristCurl[0]", context)).length, 0);
 });
 
 if (process.argv[2]) {
